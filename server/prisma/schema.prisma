@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Optional account. Auth is NOT required to use the dashboard —
+// workflows work in "guest/open" mode by default. Logging in just
+// lets someone own/scope their workflows later.
+model User {
+  id                String     @id @default(cuid())
+  name              String?
+  email             String     @unique
+  password          String     // bcrypt hash
+  refreshTokenHash  String?    // hashed refresh token (rotated on use)
+  createdAt         DateTime   @default(now())
+  workflows         Workflow[]
+}
+
+// A connected external app/service (Slack, GitHub, Email, Webhook, etc.)
+model Connection {
+  id          String    @id @default(cuid())
+  name        String
+  type        String    // slack | github | email_smtp | webhook | rest_api | google_sheets
+  status      String    @default("disconnected") // connected | disconnected | error
+  credentials Json?     // connection config (mocked for demo, no real secrets stored)
+  lastSyncAt  DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// A single automation blueprint: one trigger + an ordered chain of actions
+model Workflow {
+  id            String      @id @default(cuid())
+  userId        String?     // null = guest/open workflow, not owned by anyone
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name          String
+  description   String?
+  status        String      @default("inactive") // active | inactive | paused
+  triggerType   String      // manual | webhook | cron | github_event | api_call
+  triggerConfig Json?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  actions       Action[]
+  executions    Execution[]
+}
+
+// One step inside a workflow's action chain
+model Action {
+  id         String   @id @default(cuid())
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  type       String   // send_email | http_request | insert_db | slack_message | github_issue | delay | transform_data | log
+  sequence   Int      // order in the chain (1, 2, 3...)
+  config     Json?
+  createdAt  DateTime @default(now())
+}
+
+// One "run" of a workflow, triggered at a specific point in time
+model Execution {
+  id         String    @id @default(cuid())
+  workflowId String
+  workflow   Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status     String    @default("pending") // pending | running | success | failed
+  startedAt  DateTime  @default(now())
+  endedAt    DateTime?
+  duration   Int?      // in milliseconds
+  logs       Log[]
+}
+
+// Per-action log entry within an execution (drives monitoring + dashboard)
+model Log {
+  id          String    @id @default(cuid())
+  executionId String
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  actionType  String?
+  message     String
+  status      String    // success | failed | retrying
+  retryCount  Int       @default(0)
+  createdAt   DateTime  @default(now())
+}

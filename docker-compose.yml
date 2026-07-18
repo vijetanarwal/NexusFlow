@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nexusflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nexusflow
+      POSTGRES_PASSWORD: nexusflow
+      POSTGRES_DB: nexusflow
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexusflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexusflow-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  server:
+    build: ./server
+    container_name: nexusflow-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DATABASE_URL: "postgresql://nexusflow:nexusflow@postgres:5432/nexusflow?schema=public"
+      REDIS_URL: "redis://redis:6379"
+      PORT: 5000
+      JWT_ACCESS_SECRET: "replace-with-a-long-random-string"
+      JWT_REFRESH_SECRET: "replace-with-another-long-random-string"
+      LOG_LEVEL: info
+    ports:
+      - "5000:5000"
+    command: sh -c "npx prisma migrate deploy && node dist/server.js"
+
+  client:
+    build: ./client
+    container_name: nexusflow-client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "4173:4173"
+
+volumes:
+  postgres_data:

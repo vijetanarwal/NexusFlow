@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  /* Blue — distinctive shade, not Tailwind's default blue-600 */
+  --color-brand: #1652f0;
+  --color-brand-dark: #0f3fc4;
+  --color-brand-light: #eaf0ff;
+
+  /* Neutrals */
+  --color-ink: #0b1220;       /* primary text */
+  --color-muted: #5b6473;     /* secondary text */
+  --color-border: #e4e9f2;
+  --color-surface: #f5f7fa;   /* section backgrounds */
+
+  /* Status colors — used only for badges/indicators */
+  --color-success: #16a34a;
+  --color-failed: #dc2626;
+  --color-pending: #d97706;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body {
+  background-color: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}

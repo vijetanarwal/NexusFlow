@@ -2,9 +2,8 @@ import prisma from '../config/db';
 import { connectorRegistry } from '../connectors';
 import { ExecutionContext } from '../connectors/types';
 import { ActionType } from '../types/workflow.types';
+import { resolveTemplates } from '../utils/resolveTemplates';
 
-// Creates the Execution row up front (status "pending"), before the
-// queue/worker picks it up.
 export const createPendingExecution = async (workflowId: string, requestUserId?: string) => {
   const workflow = await prisma.workflow.findUnique({ where: { id: workflowId } });
 
@@ -19,8 +18,6 @@ export const createPendingExecution = async (workflowId: string, requestUserId?:
   return prisma.execution.create({ data: { workflowId, status: 'pending' } });
 };
 
-// Runs one attempt of a workflow's action chain. Called by the BullMQ
-// worker. Throws on failure so BullMQ's retry/backoff takes over.
 export const executeWorkflowRun = async (
   workflowId: string,
   executionId: string,
@@ -45,13 +42,17 @@ export const executeWorkflowRun = async (
   for (const action of workflow.actions) {
     const executor = connectorRegistry[action.type as ActionType];
 
+    // Fill in {{placeholders}} using data produced by earlier steps
+    // before this action's connector ever sees its config.
+    const resolvedConfig = resolveTemplates(action.config as Record<string, any>, context.data);
+
     let result: { success: boolean; message: string; data?: Record<string, any> };
 
     if (!executor) {
       result = { success: false, message: `No connector registered for "${action.type}"` };
     } else {
       try {
-        result = await executor(action.config as Record<string, any>, context);
+        result = await executor(resolvedConfig, context);
       } catch (err: any) {
         result = { success: false, message: err.message ?? 'Unknown connector error' };
       }
@@ -85,7 +86,6 @@ export const executeWorkflowRun = async (
   });
 };
 
-// Called once BullMQ has exhausted all retry attempts.
 export const markExecutionFailed = async (executionId: string) => {
   const execution = await prisma.execution.findUniqueOrThrow({ where: { id: executionId } });
   const endedAt = new Date();

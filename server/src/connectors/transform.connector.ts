@@ -1,7 +1,5 @@
 import { ConnectorExecutor } from './types';
 
-// Reshapes data flowing through the chain using a dot-path mapping,
-// e.g. { "email": "trigger.user.email" }
 const getByPath = (obj: any, path: string) =>
   path.split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
 
@@ -13,5 +11,9 @@ export const transformConnector: ConnectorExecutor = async (config, context) => 
     transformed[outputKey] = getByPath(context.data, inputPath);
   }
 
-  return { success: true, message: 'Data transformed', data: transformed };
+  return {
+    success: true,
+    message: `Data transformed: ${JSON.stringify(transformed)}`,
+    data: transformed,
+  };
 };

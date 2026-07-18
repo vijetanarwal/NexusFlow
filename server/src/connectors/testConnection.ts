@@ -30,14 +30,16 @@ export const testConnection = async (
       }
 
       case 'email_smtp': {
-        const transporter = nodemailer.createTransport({
-          host: credentials.host,
-          port: credentials.port,
-          secure: credentials.secure ?? true,
-          auth: { user: credentials.user, pass: credentials.pass },
+         const { Resend } = await import('resend');
+         const resend = new Resend(credentials.apiKey);
+         const { error } = await resend.emails.send({
+          from: credentials.from || 'onboarding@resend.dev',
+          to: credentials.from || 'onboarding@resend.dev', // send a test email to the same verified sender
+          subject: 'NexusFlow connection test',
+          text: 'This is a test to verify the Resend API key works.',
         });
-        await transporter.verify();
-        return { success: true, message: `SMTP connection verified for ${credentials.host}` };
+        if (error) return { success: false, message: error.message ?? 'Resend API error' };
+        return { success: true, message: 'Resend API key verified' };
       }
 
       case 'google_sheets': {

@@ -1,9 +1,11 @@
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import { ConnectorExecutor } from './types';
 import { getConnectionCredentials } from './getConnectionCredentials';
 
-// Expects the Connection's `credentials` JSON to look like:
-// { "host": "smtp.gmail.com", "port": 465, "secure": true, "user": "...", "pass": "...", "from": "NexusFlow <you@x.com>" }
+// Uses Resend's HTTPS API instead of raw SMTP — SMTP ports (25/465/587)
+// are blocked on many free hosting tiers (incl. Render's free plan),
+// but HTTPS (443) never is. Expects credentials shaped like:
+// { "apiKey": "re_...", "from": "onboarding@resend.dev" }
 export const emailConnector: ConnectorExecutor = async (config) => {
   const { connectionId, to, subject, body } = config || {};
 
@@ -12,20 +14,18 @@ export const emailConnector: ConnectorExecutor = async (config) => {
   }
 
   const credentials = await getConnectionCredentials(connectionId, 'email_smtp');
+  const resend = new Resend(credentials.apiKey);
 
-  const transporter = nodemailer.createTransport({
-    host: credentials.host,
-    port: credentials.port,
-    secure: credentials.secure ?? true,
-    auth: { user: credentials.user, pass: credentials.pass },
-  });
-
-  const info = await transporter.sendMail({
-    from: credentials.from || credentials.user,
+  const { data, error } = await resend.emails.send({
+    from: credentials.from || 'onboarding@resend.dev',
     to,
     subject: subject || '(no subject)',
     text: body || '',
   });
 
-  return { success: true, message: `Email sent to ${to} (messageId: ${info.messageId})` };
+  if (error) {
+    return { success: false, message: error.message ?? 'Resend API error' };
+  }
+
+  return { success: true, message: `Email sent to ${to} (id: ${data?.id})` };
 };

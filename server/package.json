@@ -12,6 +12,7 @@
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
+    "resend": "^4.0.1",
     "prisma": "^5.20.0",
     "express": "^4.19.2",
     "@prisma/client": "^5.20.0",
